@@ -3,9 +3,9 @@ import type { ClientSurface } from 'claude-code'
 import type { Scene } from './scene'
 import { DOTS_PER_COLUMN, DOTS_PER_ROW, STAGE_HEIGHT, STAGE_WIDTH } from './sprites'
 import { FramePacer } from './frame-pacer'
-import { SceneTimeline } from './scene-timeline'
+import { CRAB_HEIGHT, PEEK_HEIGHT, SceneTimeline, peeking } from './scene-timeline'
 
-export type CrabViewProps = { scene: Scene; columns: number; isHidden: boolean }
+export type CrabViewProps = { scene: Scene; columns: number; isAside: boolean }
 type Instance = {
   timeline: SceneTimeline
   pacer: FramePacer
@@ -29,6 +29,28 @@ function start(surface: ClientSurface<number>): Instance {
   return { timeline, pacer: new FramePacer(), pace: 0, tickedAt: 0, stop: () => {}, last: '' }
 }
 
+/**
+ * How far it ducks behind the message box, in dots. At rest it makes way for
+ * the last words of a reply, but never so far that it is gone.
+ */
+function ducking(timeline: SceneTimeline, surface: ClientSurface<number>, left: number) {
+  if (!timeline.isResting()) {
+    return 0
+  }
+
+  const lowest = surface.beneath
+    .filter(
+      shape =>
+        shape.kind === 'conversation' &&
+        shape.x + shape.columns > left &&
+        shape.x < left + 40 / DOTS_PER_COLUMN,
+    )
+    .reduce((low, shape) => Math.max(low, shape.y + shape.rows), 0)
+  const free = Math.floor(STAGE_HEIGHT - lowest * DOTS_PER_ROW)
+
+  return CRAB_HEIGHT - Math.min(CRAB_HEIGHT, Math.max(PEEK_HEIGHT, free))
+}
+
 export default function CrabView(props: CrabViewProps, surface: ClientSurface<number>) {
   const { Box } = surface.elements
   const isStill = surface.isMotionReduced
@@ -38,7 +60,7 @@ export default function CrabView(props: CrabViewProps, surface: ClientSurface<nu
   timeline.sync(props.scene, isStill)
 
   // One timer at most, and none while nobody looks or motion is unwanted.
-  const isParked = isStill || props.isHidden || !surface.isWindowFocused
+  const isParked = isStill || props.isAside || !surface.isWindowFocused
   const pace = isParked ? 0 : pacer.slow(timeline.pace())
 
   if (pace !== crab.pace) {
@@ -66,35 +88,24 @@ export default function CrabView(props: CrabViewProps, surface: ClientSurface<nu
           })
   }
 
-  const rects = props.isHidden ? [] : timeline.rects()
-  crab.last = JSON.stringify(rects)
-
-  // At rest it makes way for the words of a reply that reach under it.
   const left = props.columns - STAGE_WIDTH / DOTS_PER_COLUMN
-  const isInTheWay =
-    !props.isHidden &&
-    timeline.isResting() &&
-    surface.beneath.some(
-      shape =>
-        shape.kind === 'conversation' &&
-        shape.x + shape.columns > left &&
-        shape.x < left + 40 / DOTS_PER_COLUMN &&
-        shape.y + shape.rows > (STAGE_HEIGHT - 20) / DOTS_PER_ROW,
-    )
+  crab.last = JSON.stringify(timeline.rects())
+
+  // Older messages are being read: only its eyes stay over the edge.
+  const rects = props.isAside ? peeking() : timeline.rects(ducking(timeline, surface, left))
 
   return (
     <Box width={props.columns} height={STAGE_HEIGHT / DOTS_PER_ROW}>
-      {!isInTheWay &&
-        rects.map(([x, y, wide, tall, color]) => (
-          <Box
-            position="absolute"
-            left={left + x / DOTS_PER_COLUMN}
-            top={(STAGE_HEIGHT - y - tall) / DOTS_PER_ROW}
-            width={wide / DOTS_PER_COLUMN}
-            height={tall / DOTS_PER_ROW}
-            backgroundColor={color}
-          />
-        ))}
+      {rects.map(([x, y, wide, tall, color]) => (
+        <Box
+          position="absolute"
+          left={left + x / DOTS_PER_COLUMN}
+          top={(STAGE_HEIGHT - y - tall) / DOTS_PER_ROW}
+          width={wide / DOTS_PER_COLUMN}
+          height={tall / DOTS_PER_ROW}
+          backgroundColor={color}
+        />
+      ))}
     </Box>
   )
 }

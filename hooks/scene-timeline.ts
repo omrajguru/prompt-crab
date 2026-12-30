@@ -66,8 +66,21 @@ const BEAT_MS: Record<BeatKind | 'poke', number> = {
   poke: 1100,
 }
 
+/** The standing crab, in dots, and how much of it shows when it ducks. */
+export const CRAB_HEIGHT = 20
+export const PEEK_HEIGHT = 10
+
 type Seat = Agent & { at: number; leftAt: number | null }
 type Playing = { kind: BeatKind | 'poke'; at: number }
+
+/** Lowers a drawing, and leaves out what is under the message box's edge. */
+const clip = (rects: readonly Rect[], sunk: number): Rect[] =>
+  rects.flatMap(([x, y, wide, tall, color]): Rect[] => {
+    const bottom = Math.max(0, y - sunk)
+    const top = Math.min(STAGE_HEIGHT, y + tall - sunk)
+
+    return top > bottom && wide > 0 ? [[x, bottom, wide, top - bottom, color]] : []
+  })
 
 const isScreen = (mode: Mode): mode is Screen => {
   switch (mode) {
@@ -83,6 +96,9 @@ const isScreen = (mode: Mode): mode is Screen => {
       return true
   }
 }
+
+/** The crab with only its eyes over the message box's edge. */
+export const peeking = (): Rect[] => clip(standing('open', 0), CRAB_HEIGHT - PEEK_HEIGHT)
 
 /** The scene over time. It holds no clock: `advance` is told what passed. */
 export class SceneTimeline {
@@ -184,23 +200,18 @@ export class SceneTimeline {
     return this.shown === 'idle' && !this.isBusy()
   }
 
-  rects(): Rect[] {
+  /** The drawing; `sunk` dots of it are behind the message box. */
+  rects(sunk = 0): Rect[] {
     const seated = this.sitting()
 
-    return [
+    const drawing = [
       ...seated.flatMap((seat, slot) => this.agent(seat, slot)),
       ...(this.extra > 0 ? crowd(this.extra, agentX(Math.max(0, seated.length - 1)) - 16) : []),
       ...this.main(),
       ...this.flight(seated),
     ]
-      .flatMap(([x, y, wide, tall, color]): Rect[] => {
-        // What has yet to rise is under the message box's edge.
-        const bottom = Math.max(0, y)
-        const top = Math.min(STAGE_HEIGHT, y + tall)
 
-        return top > bottom && wide > 0 ? [[x, bottom, wide, top - bottom, color]] : []
-      })
-      .slice(0, MAX_RECTS)
+    return clip(drawing, sunk).slice(0, MAX_RECTS)
   }
 
   private isBusy() {
@@ -228,6 +239,11 @@ export class SceneTimeline {
   }
 
   private play(kind: Playing['kind']) {
+    // What was typed has been sent: there is nothing more to take down.
+    if (kind === 'sent') {
+      this.typedAt = this.t - TYPED_MS
+    }
+
     this.beat = { kind, at: this.t }
     this.activeAt = this.t
   }
