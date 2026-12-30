@@ -425,12 +425,12 @@ export const register: Register = on => {
     const mode = isWorking || AFTER_TURN.has(now.mode) ? now.mode : 'idle'
     const shown: Scene = { ...now, agents, extra, mode }
     const view = { scene: shown, columns, isHidden: e.props.view.isScrolledBack === true }
-    const { Box, Client } = $.ui.resolve(e)
+    const { Box } = $.ui.resolve(e)
 
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={RIGHT} width={columns} height={ROWS}>
-          <Client module="./crab-view.tsx" key="crab" props={view} width={columns} height={ROWS} />
+          {h("Client", { module: "./crab-view.tsx", key: "crab", props: view, width: columns, height: ROWS })}
         </Box>
       </Box>
     )
