@@ -27,6 +27,7 @@ At a desk, the monitor shows the kind of work under way. There are separate scre
 | The connection drops, or a turn fails | It thinks about two loose plugs, or sits beneath a storm cloud. |
 | A usage limit is close, or has been reached | It holds a low battery, or waits beside an hourglass. |
 | The conversation is nearly full | Paper piles up, and a press flattens it when the conversation is compacted. |
+| A reply reaches down to it, or you scroll back | It ducks behind the message box until only its eyes show. |
 | Nothing happens for three minutes | It falls asleep. |
 
 ## Installing it

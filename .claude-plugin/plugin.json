@@ -1,6 +1,6 @@
 {
   "name": "prompt-crab",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "A tiny pixel crab on the message box that acts out what Claude is doing",
   "author": { "name": "prompt-crab contributors" },
   "license": "MIT"

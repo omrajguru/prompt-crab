@@ -424,7 +424,7 @@ export const register: Register = on => {
     const columns = Math.min(room, widthFor(agents.length, extra))
     const mode = isWorking || AFTER_TURN.has(now.mode) ? now.mode : 'idle'
     const shown: Scene = { ...now, agents, extra, mode }
-    const view = { scene: shown, columns, isHidden: e.props.view.isScrolledBack === true }
+    const view = { scene: shown, columns, isAside: e.props.view.isScrolledBack === true }
     const { Box } = $.ui.resolve(e)
 
     return (
