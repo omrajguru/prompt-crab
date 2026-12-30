@@ -46,3 +46,19 @@ test('no scene is ever too big, and rest is slow', () => {
   timeline.sync(EMPTY, false)
   expect(timeline.pace()).toBe(3000)
 })
+
+test('once a message is sent, it stops taking notes', () => {
+  const timeline = new SceneTimeline()
+  const has = (color: string) => timeline.rects().some(rect => rect[4] === color)
+  const PENCIL = '#efb842'
+  const BUBBLE = '#cbd6cf'
+  timeline.sync(EMPTY, false)
+  timeline.sync({ ...EMPTY, typed: 1 }, false)
+  timeline.advance(480)
+  expect(has(PENCIL)).toBe(true)
+
+  const sent = { ...EMPTY, typed: 1, mode: 'think', beat: { kind: 'sent', count: 1 } } as const
+  timeline.sync(sent, false)
+  timeline.advance(840)
+  expect([has(PENCIL), has(BUBBLE)]).toEqual([false, true])
+})

@@ -17,6 +17,17 @@ const boxes = (tree: unknown): Node[] => {
     : [node, ...(node.children ?? []).flatMap(boxes)]
 }
 
+const INK = '#1a1a1a'
+const eyes = (tree: unknown) =>
+  boxes(tree).filter(one => one.props?.backgroundColor === INK).length
+/** How far the drawing reaches over the message box, in dots. */
+const height = async (ui: { drawn: (scope: { in: string }) => Promise<unknown> }) =>
+  Math.max(
+    ...boxes(await ui.drawn({ in: 'crab' }))
+      .filter(one => one.props?.backgroundColor !== undefined)
+      .map(one => 48 - Number(one.props?.top) * 8),
+  )
+
 /** Stands for the engine beneath the mod, and counts what it is asked. */
 const engine = (on: On) => {
   const clock = mock.clock(on)
@@ -136,7 +147,7 @@ describe('what the session tells', () => {
 })
 
 describe('the drawing', () => {
-  test('a press gets a reaction; hidden or unseen it holds still', async ($, on) => {
+  test('a press gets a reaction; unseen it holds still', async ($, on) => {
     engine(on)
     await $.session.start(START)
     const ui = await $.ui.mount({ ...BESIDE, props: { ...PROPS, isWorking: false } })
@@ -155,18 +166,26 @@ describe('the drawing', () => {
       ...BESIDE,
       props: { ...PROPS, view: { isScrolledBack: true } },
     })
-    expect(boxes(await away.drawn({ in: 'crab' }))).toHaveLength(1)
+    // Scrolled back, its eyes stay over the edge.
+    expect(eyes(await away.drawn({ in: 'crab' }))).toBe(2)
     await away.unmount()
   })
 
-  test('at rest it leaves words under it readable', async ($, on) => {
+  test('at rest it ducks for words, and never goes away', async ($, on) => {
     engine(on)
     const ui = await $.ui.mount({ ...BESIDE, props: { ...PROPS, isWorking: false } })
     await ui.advance(4000)
     expect(boxes(await ui.drawn({ in: 'crab' })).length).toBeGreaterThan(5)
     await ui.resize({ columns: 20, rows: 6 })
-    await ui.setBeneath([{ x: 0, y: 5, columns: 20, rows: 1, kind: 'conversation' }])
-    expect(boxes(await ui.drawn({ in: 'crab' }))).toHaveLength(1)
+    expect(await height(ui)).toBe(20)
+
+    // Two free rows, one and a half, and words right down to the edge.
+    for (const [bottom, tall] of [[3.5, 20], [4.25, 14], [6, 10]] as const) {
+      await ui.setBeneath([{ x: 0, y: 0, columns: 20, rows: bottom, kind: 'conversation' }])
+      expect([bottom, await height(ui)]).toEqual([bottom, tall])
+      expect(eyes(await ui.drawn({ in: 'crab' }))).toBe(2)
+    }
+
     await ui.unmount()
   })
 })
