@@ -53,9 +53,3 @@ export type Scene = {
   isStuck: boolean
   isFull: boolean
 }
-
-declare module 'claude-code' {
-  interface PluginState {
-    'prompt-crab': { scene: Shaped<Scene> }
-  }
-}

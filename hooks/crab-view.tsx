@@ -1,6 +1,6 @@
 import type { ClientSurface } from 'claude-code'
 
-import type { Scene } from '../types/index.d.ts'
+import type { Scene } from './scene'
 import { DOTS_PER_COLUMN, DOTS_PER_ROW, STAGE_HEIGHT, STAGE_WIDTH } from './sprites'
 import { FramePacer } from './frame-pacer'
 import { SceneTimeline } from './scene-timeline'

@@ -1,4 +1,4 @@
-import type { Screen } from '../types/index.d.ts'
+import type { Screen } from './scene'
 
 /**
  * One filled rectangle: x from the desk's left edge, y up from the message

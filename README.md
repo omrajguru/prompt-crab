@@ -53,11 +53,11 @@ There is nothing to configure. The mod was written against Claude Code 2.1.358, 
 
 There are three parts to how this works. The first listens to the session and reduces what it hears to a small description of the scene. The second turns that description and the passage of time into a list of coloured rectangles. The third draws the rectangles beside the message box. There are no images, videos or dependencies involved.
 
-A busy session can produce hundreds of events in a second, and drawing each of them would be wasteful. The mod keeps the scene in memory and writes it out at most about eight times a second, so a burst of events becomes one update. In the stress test, 1,500 tool calls and 200 agents all complete while the crab is updated only a few times.
+A busy session can produce hundreds of events in a second, and drawing each of them would be wasteful. The mod keeps the scene in memory and asks for a redraw at most about eight times a second, so a burst of events becomes one update. In the stress test, 1,500 tool calls and 200 agents all complete while the crab is updated only a few times.
 
 The animation runs at about eight frames a second during work, and once every three seconds at rest. It stops entirely when the window loses focus or when reduced motion is switched on. If frames begin to arrive late, the mod takes that as a sign that the app is struggling and draws up to ten times less often until things recover.
 
-No tool call waits for a drawing. If the scene cannot be written several times in a row, the crab stops updating until the next turn, and Claude carries on regardless.
+No tool call waits for a drawing. The mod asks Claude Code to redraw and carries on, so if a redraw never comes, the crab stands still and Claude is not affected.
 
 ## What it can see and do
 
@@ -65,7 +65,7 @@ Claude Code warns that a mod like this one may approve or rewrite tool calls, be
 
 | Hook | What it does |
 | --- | --- |
-| `session.start` | Greets you, and leaves the other hooks out of terminal sessions. |
+| `session.start` | Greets you, and starts the hooks below it, up to `tool.call`, unless the session is in a terminal. |
 | `prompt.edit` | Notes that you typed. The text is neither read nor kept, and your edit is returned unchanged. |
 | `turn.start` | Shows the thinking pose, or seats an agent whose run has begun. |
 | `turn.complete`, `classic.StopFailure` | Show whether the turn finished, failed or reached a limit. The answer is not read. |
@@ -78,7 +78,7 @@ Claude Code warns that a mod like this one may approve or rewrite tool calls, be
 
 For a tool call, the mod looks at the name of the tool, the file name or the first 400 characters of a command, the agent it belongs to, and who a message to an agent is addressed to. When a call fails, it also looks at the first 300 characters of the error, so that a call you declined yourself is not treated as a fault. It does not replace any tool, and it does not matter whether a call comes from Claude, an agent or another plugin.
 
-The mod runs no tools or commands of its own. It adds nothing to your prompts, starts no agents and gives them nothing, changes no permissions or settings, and sends nothing anywhere. The only calls it makes to Claude Code are `$.state`, which holds the current scene for the length of the session, `$.clock`, which waits between updates, and `$.ui.resolve`, which supplies the elements it draws with.
+The mod runs no tools or commands of its own. It adds nothing to your prompts, starts no agents and gives them nothing, changes no permissions or settings, and sends nothing anywhere. The only calls it makes to Claude Code are `$.ui.invalidate`, which asks for the crab to be redrawn, `$.clock.after`, which waits between redraws, and `$.ui.resolve`, which supplies the elements it draws with. None of them carries any information out of the session.
 
 ## Working on it
 
@@ -90,14 +90,9 @@ The mod runs no tools or commands of its own. It adds nothing to your prompts, s
 | `hooks/sprites.ts` | Holds the drawings. |
 | `hooks/frame-pacer.ts` | Slows the animation down when the app falls behind. |
 | `hooks/crab-view.tsx` | Draws the current frame. |
-| `types/index.d.ts` | Describes the scene that the parts share. |
+| `hooks/scene.ts` | Describes the scene that the other files share. |
 
-A new reaction usually needs a drawing in `sprites.ts`, a place in `scene-timeline.ts` and an event in `register.tsx`. The tests and the validator run with:
-
-```sh
-claude plugin test .
-claude plugin validate .
-```
+A new reaction usually needs a drawing in `sprites.ts`, a place in `scene-timeline.ts` and an event in `register.tsx`. The tests are kept on the `development` branch, so that an installed copy contains only the mod.
 
 The mod is available under the [MIT licence](LICENSE).
 

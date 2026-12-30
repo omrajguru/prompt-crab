@@ -1,4 +1,4 @@
-import type { Agent, BeatKind, Mail, Mode, Scene, Screen } from '../types/index.d.ts'
+import type { Agent, BeatKind, Mail, Mode, Scene, Screen } from './scene'
 
 import {
   STAGE_HEIGHT,
