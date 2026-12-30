@@ -32,7 +32,22 @@ At a desk, the monitor shows the kind of work under way. There are separate scre
 
 ## Installing it
 
-From a shell:
+The easiest way is to let Claude do it. Paste this into a Claude Code session:
+
+```text
+Install the prompt-crab plugin from https://github.com/omrajguru/prompt-crab
+
+1. Read the README and the files in hooks/. Tell me in a few lines what the plugin can see and do, then wait for my yes.
+2. Run `claude --version` and `claude plugin list`. If Claude Code is older than 2.1.358, or prompt-crab is already installed, tell me and stop.
+3. Run `claude plugin install prompt-crab --marketplace omrajguru/prompt-crab --scope user`
+4. Run `claude plugin list` again and confirm that prompt-crab is enabled.
+
+Keep to these commands. Leave my settings, permissions, other plugins, project files, open sessions and running tasks exactly as they are. If a step fails, show me the error and stop.
+
+When it is done, remind me to restart my open sessions myself, once their work is finished, so the crab can appear. Also tell me that `claude plugin disable prompt-crab` switches it off.
+```
+
+If you would rather do it yourself, run this from a shell:
 
 ```sh
 claude plugin install prompt-crab --marketplace omrajguru/prompt-crab
