@@ -1,0 +1,12 @@
+{
+  "name": "prompt-crab",
+  "description": "A pixel crab for the message box of the Claude desktop app",
+  "owner": { "name": "prompt-crab contributors" },
+  "plugins": [
+    {
+      "name": "prompt-crab",
+      "source": "./",
+      "description": "A tiny pixel crab on the message box that acts out what Claude is doing"
+    }
+  ]
+}
