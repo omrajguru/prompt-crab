@@ -1,4 +1,4 @@
-import type { Agent, BeatKind, Mail, Mode, Scene, Screen } from '../types'
+import type { Agent, BeatKind, Mail, Mode, Scene, Screen } from '../types/index.d.ts'
 
 import {
   STAGE_HEIGHT,
@@ -167,7 +167,7 @@ export class SceneTimeline {
   }
 
   /** Milliseconds between frames: the less goes on, the more. */
-  get pace() {
+  pace() {
     const age = this.t - this.shownAt
 
     if (this.isBusy()) {
@@ -180,7 +180,7 @@ export class SceneTimeline {
     return this.shown === 'idle' && !this.isAsleep() ? GLANCE_MS : AMBIENT_MS
   }
 
-  get isResting() {
+  isResting() {
     return this.shown === 'idle' && !this.isBusy()
   }
 
@@ -193,12 +193,12 @@ export class SceneTimeline {
       ...this.main(),
       ...this.flight(seated),
     ]
-      .flatMap(([x, y, w, h, color]): Rect[] => {
+      .flatMap(([x, y, wide, tall, color]): Rect[] => {
         // What has yet to rise is under the message box's edge.
         const bottom = Math.max(0, y)
-        const top = Math.min(STAGE_HEIGHT, y + h)
+        const top = Math.min(STAGE_HEIGHT, y + tall)
 
-        return top > bottom && w > 0 ? [[x, bottom, w, top - bottom, color]] : []
+        return top > bottom && wide > 0 ? [[x, bottom, wide, top - bottom, color]] : []
       })
       .slice(0, MAX_RECTS)
   }
@@ -310,12 +310,12 @@ export class SceneTimeline {
   }
 
   /** How far the running beat is, 0 to 1. */
-  private get progress() {
+  private progress() {
     return this.beat === null ? 0 : (this.t - this.beat.at) / BEAT_MS[this.beat.kind]
   }
 
   /** A start: a quick shake to both sides. */
-  private get shake() {
+  private shake() {
     const age = this.beat?.kind === 'error' ? this.t - this.beat.at : 480
 
     return age >= 480 ? 0 : Math.floor(age / 120) % 2 === 0 ? 1 : -1
@@ -324,7 +324,7 @@ export class SceneTimeline {
   private desk(screen: Screen): Rect[] {
     const age = this.t - this.shownAt
     const kind = this.beat?.kind
-    const p = this.progress
+    const p = this.progress()
     const rise = Math.min(1, (this.t - this.deskAt) / RISE_MS)
     const sunk = Math.round((rise - 1) * STAGE_HEIGHT)
     const sign: Sign | null =
@@ -339,7 +339,7 @@ export class SceneTimeline {
     return [
       ...move(monitor(screen, age, sign), 0, sunk),
       ...(this.isStuck ? smoke(this.t) : []),
-      ...move(typing(this.t, look, age > MUG_MS && !this.isStuck), this.shake, 0),
+      ...move(typing(this.t, look, age > MUG_MS && !this.isStuck), this.shake(), 0),
       ...(this.isStuck ? sweat(this.t, 22) : []),
       ...(kind === 'error' ? bang() : []),
       ...(kind === 'fixed' ? star(p) : []),
@@ -350,11 +350,11 @@ export class SceneTimeline {
 
   private onFoot(): Rect[] {
     const kind = this.beat?.kind
-    const p = this.progress
+    const p = this.progress()
 
     switch (kind) {
       case 'error':
-        return [...move(standing('wide', 0, [3, 3]), this.shake, 0), ...bang()]
+        return [...move(standing('wide', 0, [3, 3]), this.shake(), 0), ...bang()]
       case 'hello':
         return standing('happy', 0, [0, Math.floor(p * 7) % 2 === 0 ? 8 : 4])
       case 'sent':

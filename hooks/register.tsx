@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { Agent, BeatKind, Mode, Scene } from '../types'
+import type { Agent, BeatKind, Mode, Scene } from '../types/index.d.ts'
 import {
   AGENT_PITCH,
   DOTS_PER_COLUMN,
@@ -35,8 +35,6 @@ const TYPED_MS = 1200
 const LEAVE_MS = 2000
 const MAX_AGENTS = 12
 const MAX_FAILURES = 5
-/** Where a prompt of the person's own comes from, not a task's or a peer's. */
-const PERSON = new Set<string>(['composer', 'bridge', 'sdk'])
 const EDIT_WORDS = /^(edit|writ|creat|updat)/i
 const RETRY_WORDS = /retry|overload|reconnect|offline/i
 /** Modes that outlast the turn. */
@@ -63,37 +61,36 @@ const waiting = new Set<string>()
 let isTurn = false
 let isSweeping = false
 let typedAt = 0
+/** How much had been typed when the last turn began. */
+let typedAtTurn = 0
 let streak = 0
 let failedTool = ''
 let wasLow = false
 
-function write($: Dollar) {
-  const next = now
+// Unawaited by its callers: no tool call, key or turn waits for a drawing.
+async function write($: Dollar) {
+  const latest = now
 
-  if (isWriting || next === written || failures >= MAX_FAILURES) {
+  if (isWriting || latest === written || failures >= MAX_FAILURES) {
     return
   }
 
   isWriting = true
-  written = next
+  written = latest
   writtenAt = Date.now()
-  // Unawaited: no tool call, key or turn waits for a drawing.
-  void update($, scene, () => next)
-    .then(
-      () => {
-        failures = 0
-      },
-      () => {
-        failures += 1
-      },
-    )
-    .then(() => {
-      isWriting = false
 
-      if (now !== written) {
-        push($, 1)
-      }
-    })
+  try {
+    await update($, scene, () => latest)
+    failures = 0
+  } catch {
+    failures += 1
+  }
+
+  isWriting = false
+
+  if (now !== written) {
+    push($, 1)
+  }
 }
 
 /** Has the scene written: at once, or with what else comes in the next moment. */
@@ -105,7 +102,7 @@ function push($: Dollar, least: number) {
   const wait = Math.max(least, writtenAt + WRITE_MS - Date.now())
 
   if (wait <= 0 && !isWriting) {
-    write($)
+    void write($)
 
     return
   }
@@ -113,7 +110,7 @@ function push($: Dollar, least: number) {
   isQueued = true
   $.clock.after(Math.max(1, wait), () => {
     isQueued = false
-    write($)
+    void write($)
   })
 }
 
@@ -156,7 +153,7 @@ function setAgent($: Dollar, id: string, part: Partial<Agent>) {
   }
 }
 
-function addAgent($: Dollar, id: string, name: string) {
+function addAgent($: Dollar, id: string) {
   const others = now.agents.filter(one => one.id !== id)
 
   if (others.length >= MAX_AGENTS) {
@@ -171,13 +168,21 @@ function addAgent($: Dollar, id: string, name: string) {
   const hats = Array.from({ length: HAT_COUNT }, (_, i) => i)
   const agent: Agent = {
     id,
-    name,
     hat: hats.find(one => !worn.has(one)) ?? others.length % HAT_COUNT,
     screen: 'shell',
     isDone: false,
     isFailed: false,
   }
   set($, { agents: [...others, agent], extra: waiting.size })
+}
+
+/** Seats an agent whose run begins, or wakes one that is still here. */
+function startAgent($: Dollar, id: string) {
+  if (now.agents.some(one => one.id === id)) {
+    setAgent($, id, { isDone: false, isFailed: false })
+  } else if (!waiting.has(id)) {
+    addAgent($, id)
+  }
 }
 
 function endAgent($: Dollar, id: string, isFailed: boolean) {
@@ -199,9 +204,9 @@ function endAgent($: Dollar, id: string, isFailed: boolean) {
     isSweeping = false
     set($, { agents: now.agents.filter(one => !one.isDone) })
 
-    for (const next of [...waiting].slice(0, MAX_AGENTS - now.agents.length)) {
-      waiting.delete(next)
-      addAgent($, next, '')
+    for (const id of [...waiting].slice(0, MAX_AGENTS - now.agents.length)) {
+      waiting.delete(id)
+      addAgent($, id)
     }
   })
 }
@@ -259,6 +264,7 @@ export const register: Register = on => {
 
     now = await read($, scene)
     written = now
+    typedAtTurn = now.typed
 
     // The text is neither read nor kept: only that there was an edit.
     on('prompt.edit', ($, e, next) => {
@@ -267,19 +273,16 @@ export const register: Register = on => {
       return next(e)
     })
 
-    on('prompt.submit', ($, e, next) => {
-      if (e.isMeta !== true && PERSON.has(e.origin.kind)) {
-        typedAt = 0
-        play($, 'sent')
-      }
-
-      return next(e)
-    })
-
     on('turn.start', ($, e, next) => {
       if (e.agentId !== undefined) {
-        setAgent($, e.agentId, { isDone: false, isFailed: false })
+        startAgent($, e.agentId)
       } else {
+        // A turn that follows typing is one the person sent.
+        if (now.typed !== typedAtTurn) {
+          typedAtTurn = now.typed
+          play($, 'sent')
+        }
+
         isTurn = true
         failures = 0
         running.clear()
@@ -357,16 +360,6 @@ export const register: Register = on => {
       return next(e)
     })
 
-    on('agent.spawn', async ($, e, next) => {
-      const started = await next(e)
-
-      if (started.agentId !== undefined) {
-        addAgent($, started.agentId, e.name ?? '')
-      }
-
-      return started
-    })
-
     on('tool.call', async ($, e, next) => {
       const input: Record<string, unknown> = { ...e }
       const screen = screenOf(e.tool, input)
@@ -379,10 +372,7 @@ export const register: Register = on => {
 
       if (e.tool === 'SendMessage') {
         const working = now.agents.filter(one => !one.isDone)
-        const to =
-          working.find(
-            one => one.id === input.to || (one.name !== '' && one.name === input.to),
-          ) ?? working[0]
+        const to = working.find(one => one.id === input.to) ?? working[0]
 
         if (to !== undefined) {
           set($, { mail: { to: to.id, count: (now.mail?.count ?? 0) + 1 } })
@@ -414,7 +404,11 @@ export const register: Register = on => {
 
   // The line that says what Claude is doing. It is asked again when that
   // changes, not as words stream, so this costs nothing while a reply runs.
-  on('ui.render', { component: 'Spinner', surface: 'desktop' }, ($, e, next) => {
+  on('ui.render', { component: 'Spinner' }, ($, e, next) => {
+    if (e.surface !== 'desktop') {
+      return next(e)
+    }
+
     const { mode: step, word, message } = e.props
     const heard: Mode | null = RETRY_WORDS.test(message ?? '')
       ? 'retry'
@@ -434,8 +428,13 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('ui.render', { component: 'BesidePrompt', surface: 'desktop' }, async ($, e, next) => {
-    const { floatColumns, floatRows, isWorking, view } = e.props
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    // A terminal has whole cells only, and the drawing needs parts of one.
+    if (e.surface !== 'desktop') {
+      return next(e)
+    }
+
+    const { floatColumns, floatRows, isWorking } = e.props
     const room = floatColumns - RIGHT
 
     if (room < widthFor(0, 0) || floatRows < ROWS) {
@@ -451,18 +450,13 @@ export const register: Register = on => {
     const columns = Math.min(room, widthFor(agents.length, extra))
     const mode = isWorking || AFTER_TURN.has(stored.mode) ? stored.mode : 'idle'
     const shown: Scene = { ...stored, agents, extra, mode }
+    const view = { scene: shown, columns, isHidden: e.props.view.isScrolledBack === true }
     const { Box, Client } = $.ui.resolve(e)
 
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={RIGHT} width={columns} height={ROWS}>
-          <Client
-            key="crab"
-            module="./crab-view.tsx"
-            props={{ scene: shown, columns, isHidden: view.isScrolledBack === true }}
-            width={columns}
-            height={ROWS}
-          />
+          <Client module="./crab-view.tsx" key="crab" props={view} width={columns} height={ROWS} />
         </Box>
       </Box>
     )

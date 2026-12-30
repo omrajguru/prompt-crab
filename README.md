@@ -59,9 +59,26 @@ The animation runs at about eight frames a second during work, and once every th
 
 No tool call waits for a drawing. If the scene cannot be written several times in a row, the crab stops updating until the next turn, and Claude carries on regardless.
 
-## What it can see
+## What it can see and do
 
-The mod has to observe tool calls in order to know which screen to show, and Claude Code will mention this when you install it. It looks at the name of the tool, the file name or the beginning of the command, and whether the call failed. It passes every call on unchanged. While you type, it notes that the message box changed and ignores the text. Nothing is written to disk or sent anywhere.
+Claude Code warns that a mod like this one may approve or rewrite tool calls, because any mod that observes them is able to. This one does neither. Each hook looks at an event, passes it on unchanged and returns whatever comes back, so a tool, a prompt or a permission behaves exactly as it would without the mod.
+
+| Hook | What it does |
+| --- | --- |
+| `session.start` | Greets you, and leaves the other hooks out of terminal sessions. |
+| `prompt.edit` | Notes that you typed. The text is neither read nor kept, and your edit is returned unchanged. |
+| `turn.start` | Shows the thinking pose, or seats an agent whose run has begun. |
+| `turn.complete`, `classic.StopFailure` | Show whether the turn finished, failed or reached a limit. The answer is not read. |
+| `session.stop` | Shows the stop sign. |
+| `session.compact` | Shows the press while a conversation is compacted. |
+| `session.measure` | Reads how full the conversation is and how much of your usage limit is left. |
+| `tool.call` | Chooses the screen, and shows whether the call failed. |
+| `ui.render` on `Spinner` | Reads the line that says what Claude is doing, and leaves that line as it is. |
+| `ui.render` on `BesidePrompt` | Draws the crab. |
+
+For a tool call, the mod looks at the name of the tool, the file name or the first 400 characters of a command, the agent it belongs to, and who a message to an agent is addressed to. When a call fails, it also looks at the first 300 characters of the error, so that a call you declined yourself is not treated as a fault. It does not replace any tool, and it does not matter whether a call comes from Claude, an agent or another plugin.
+
+The mod runs no tools or commands of its own. It adds nothing to your prompts, starts no agents and gives them nothing, changes no permissions or settings, and sends nothing anywhere. The only calls it makes to Claude Code are `$.state`, which holds the current scene for the length of the session, `$.clock`, which waits between updates, and `$.ui.resolve`, which supplies the elements it draws with.
 
 ## Working on it
 
@@ -73,6 +90,7 @@ The mod has to observe tool calls in order to know which screen to show, and Cla
 | `hooks/sprites.ts` | Holds the drawings. |
 | `hooks/frame-pacer.ts` | Slows the animation down when the app falls behind. |
 | `hooks/crab-view.tsx` | Draws the current frame. |
+| `types/index.d.ts` | Describes the scene that the parts share. |
 
 A new reaction usually needs a drawing in `sprites.ts`, a place in `scene-timeline.ts` and an event in `register.tsx`. The tests and the validator run with:
 

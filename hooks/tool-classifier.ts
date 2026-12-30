@@ -1,4 +1,4 @@
-import type { Screen } from '../types'
+import type { Screen } from '../types/index.d.ts'
 
 const PROSE_FILE = /\.(md|mdx|txt|rst|docx?|html?)\b/i
 const EDITS = new Set(['Edit', 'Write', 'NotebookEdit'])

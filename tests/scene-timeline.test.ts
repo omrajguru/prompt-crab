@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { MAX_RECTS, SceneTimeline } from '../hooks/scene-timeline'
-import type { Mode, Scene } from '../types'
+import type { Mode, Scene } from '../types/index.d.ts'
 
 const EMPTY: Scene = {
   mode: 'idle',
@@ -20,7 +20,7 @@ const MODES: readonly Mode[] = [
 
 test('no scene is ever too big, and rest is slow', () => {
   const agents = Array.from({ length: 5 }, (_, i) => ({
-    id: `a${i}`, name: '', hat: i, screen: 'code' as const, isDone: false, isFailed: false,
+    id: `a${i}`, hat: i, screen: 'code' as const, isDone: false, isFailed: false,
   }))
   let most = 0
 
@@ -44,5 +44,5 @@ test('no scene is ever too big, and rest is slow', () => {
   expect(most).toBeLessThan(MAX_RECTS)
   const timeline = new SceneTimeline()
   timeline.sync(EMPTY, false)
-  expect(timeline.pace).toBe(3000)
+  expect(timeline.pace()).toBe(3000)
 })

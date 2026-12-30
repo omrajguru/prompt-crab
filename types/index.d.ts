@@ -34,7 +34,6 @@ export type BeatKind =
 export type Beat = { kind: BeatKind; count: number }
 export type Agent = {
   id: string
-  name: string
   hat: number
   screen: Screen
   isDone: boolean

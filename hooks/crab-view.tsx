@@ -1,6 +1,6 @@
 import type { ClientSurface } from 'claude-code'
 
-import type { Scene } from '../types'
+import type { Scene } from '../types/index.d.ts'
 import { DOTS_PER_COLUMN, DOTS_PER_ROW, STAGE_HEIGHT, STAGE_WIDTH } from './sprites'
 import { FramePacer } from './frame-pacer'
 import { SceneTimeline } from './scene-timeline'
@@ -39,7 +39,7 @@ export default function CrabView(props: CrabViewProps, surface: ClientSurface<nu
 
   // One timer at most, and none while nobody looks or motion is unwanted.
   const isParked = isStill || props.isHidden || !surface.isWindowFocused
-  const pace = isParked ? 0 : pacer.slow(timeline.pace)
+  const pace = isParked ? 0 : pacer.slow(timeline.pace())
 
   if (pace !== crab.pace) {
     crab.stop()
@@ -58,7 +58,7 @@ export default function CrabView(props: CrabViewProps, surface: ClientSurface<nu
 
             // A frame like the last one is not drawn again.
             if (
-              pacer.slow(timeline.pace) !== pace ||
+              pacer.slow(timeline.pace()) !== pace ||
               JSON.stringify(timeline.rects()) !== crab.last
             ) {
               surface.setState((surface.state ?? 0) + 1)
@@ -73,7 +73,7 @@ export default function CrabView(props: CrabViewProps, surface: ClientSurface<nu
   const left = props.columns - STAGE_WIDTH / DOTS_PER_COLUMN
   const isInTheWay =
     !props.isHidden &&
-    timeline.isResting &&
+    timeline.isResting() &&
     surface.beneath.some(
       shape =>
         shape.kind === 'conversation' &&

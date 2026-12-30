@@ -1,10 +1,10 @@
-import type { Screen } from '../types'
+import type { Screen } from '../types/index.d.ts'
 
 /**
  * One filled rectangle: x from the desk's left edge, y up from the message
  * box, both in dots. A dot is 2 CSS pixels; the crab is drawn in pairs of them.
  */
-export type Rect = readonly [x: number, y: number, w: number, h: number, color: string]
+export type Rect = readonly [x: number, y: number, wide: number, tall: number, color: string]
 
 /** The desktop's cell: 13px mono type on a 16px line. */
 export const DOTS_PER_COLUMN = 3.9
@@ -48,7 +48,7 @@ export const HAT_COUNT = HATS.length
 const at = (list: readonly number[], i: number) => list[i % list.length] ?? 0
 
 export const move = (rects: readonly Rect[], dx: number, dy: number): Rect[] =>
-  rects.map(([x, y, w, h, color]) => [x + dx, y + dy, w, h, color])
+  rects.map(([x, y, wide, tall, color]) => [x + dx, y + dy, wide, tall, color])
 
 export type Look = 'open' | 'shut' | 'happy' | 'wide' | 'dead'
 
@@ -162,11 +162,11 @@ export const typing = (t: number, look: Look | null, hasMug: boolean): Rect[] =>
 }
 
 type Run = readonly [color: string, width: number]
-const run = (x: number, y: number, h: number, gap: number, runs: readonly Run[]): Rect[] => {
+const run = (x: number, y: number, tall: number, gap: number, runs: readonly Run[]): Rect[] => {
   let left = x
 
   return runs.map(([color, w]): Rect => {
-    const rect: Rect = [left, y, w, h, color]
+    const rect: Rect = [left, y, w, tall, color]
     left += w + gap
 
     return rect
@@ -299,7 +299,7 @@ const web = (t: number): Rect[] => {
   return [
     ...(age < 700
       ? []
-      : move(blocks, 0, scroll).filter(([, y, , h]) => y >= 0 && y + h <= 20)),
+      : move(blocks, 0, scroll).filter(([, y, , tall]) => y >= 0 && y + tall <= 20)),
     [0, 21, 32, 5, METAL],
     [2, 23, 1, 1, RED],
     [4, 23, 1, 1, YELLOW],
@@ -380,8 +380,8 @@ const image = (t: number): Rect[] => {
   ]
 
   return [
-    ...scene.flatMap(([x, y, w, h, color]): Rect[] =>
-      edge > x ? [[x, y, Math.min(w, edge - x), h, color]] : [],
+    ...scene.flatMap(([x, y, wide, tall, color]): Rect[] =>
+      edge > x ? [[x, y, Math.min(wide, edge - x), tall, color]] : [],
     ),
     ...(edge < 32 ? [[edge, 0, 1, 26, PAPER] as Rect] : []),
   ]
@@ -593,9 +593,9 @@ export const notes = (t: number): Rect[] => {
 /** Paper piled up: the conversation is nearly out of room. */
 export const pile = (squeeze: number): Rect[] =>
   Array.from({ length: 7 }, (_, i): Rect => {
-    const h = squeeze > 0 ? 1 : 2
+    const tall = squeeze > 0 ? 1 : 2
 
-    return [40 + ((i * 3) % 4), i * (h + 1), 14, h, i % 3 === 1 ? LIGHT : PAPER]
+    return [40 + ((i * 3) % 4), i * (tall + 1), 14, tall, i % 3 === 1 ? LIGHT : PAPER]
   })
 
 /** The press that flattens the pile while the conversation is compacted. */

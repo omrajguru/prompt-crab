@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 
-import type { Scene } from '../types'
+import type { Scene } from '../types/index.d.ts'
 
 const BESIDE = { plugin: 'prompt-crab', surface: 'desktop', component: 'BesidePrompt' } as const
 const PROPS = { maxColumns: 0, floatRows: 14, floatColumns: 100, isWorking: true, view: {} }
@@ -20,8 +20,8 @@ const boxes = (tree: unknown): Node[] => {
 /** Stands for the engine beneath the mod, and counts what it is asked. */
 const engine = (on: On) => {
   const clock = mock.clock(on)
-  const seen = { writes: 0, ran: 0, agents: 0 }
-  const next = { answer: { result: {} } as Record<string, unknown> }
+  const seen = { writes: 0, ran: 0 }
+  const reply = { answer: { result: {} } as Record<string, unknown> }
   on('state.set', (_, e, go) => {
     seen.writes += 1
 
@@ -30,33 +30,20 @@ const engine = (on: On) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
-  on('prompt.submit', (_, e) => ({ text: e.text }))
   on('prompt.edit', (_, e) => ({ text: e.text + e.inputText, cursor: 0 }))
   on('session.stop', (_, e) => ({ isTurnRunning: e.isTurnRunning }))
   on('session.measure', (_, e) => ({ changed: e.changed }))
-  on('agent.spawn', () => ({ model: 'm', agentId: `a${(seen.agents += 1)}` }))
   on('tool.call', () => {
     seen.ran += 1
 
-    return next.answer as { result: unknown }
+    return reply.answer as { result: unknown }
   })
 
-  return { clock, seen, next }
+  return { clock, seen, reply }
 }
-const spawn = (id: string) => ({
-  tool_use_id: id,
-  prompt: 'p',
-  description: 'd',
-  subagentType: 'general-purpose',
-  provider: { plugin: 'engine', tier: 'core' } as const,
-  background: true,
-  parentModel: 'm',
-  fork: false,
-})
-
 describe('what the session tells', () => {
   test('tools, trouble, typing and the end each reach the crab', async ($, on) => {
-    const { clock, next } = engine(on)
+    const { clock, reply } = engine(on)
     await $.session.start(START)
     const ui = await $.ui.mount({ ...BESIDE, props: PROPS })
     const told = async () => {
@@ -76,12 +63,11 @@ describe('what the session tells', () => {
     expect(typed.typed).toBe(1)
     expect(JSON.stringify(typed)).not.toContain('secret')
 
-    await $.prompt.submit({ text: 'go', wait: false, origin: { kind: 'sdk' } })
     await $.turn.start({ text: 'go', turnId: 't' })
     const sent = await told()
     expect([sent.beat?.kind, sent.mode]).toEqual(['sent', 'think'])
 
-    next.answer = { isError: true, result: 'x', text: 'Exit code 1' }
+    reply.answer = { isError: true, result: 'x', text: 'Exit code 1' }
 
     for (let i = 0; i < 3; i += 1) {
       await $.tool.call({ tool: 'Bash', command: 'npm test' })
@@ -90,7 +76,7 @@ describe('what the session tells', () => {
     const stuck = await told()
     expect([stuck.beat?.kind, stuck.isStuck]).toEqual(['error', true])
 
-    next.answer = { result: {} }
+    reply.answer = { result: {} }
     await $.tool.call({ tool: 'Bash', command: 'npm test' })
     const fixed = await told()
     expect([fixed.beat?.kind, fixed.isStuck]).toEqual(['fixed', false])
@@ -101,7 +87,7 @@ describe('what the session tells', () => {
     expect((await told()).beat?.kind).toBe('ship')
 
     const before = (await told()).beat?.count
-    next.answer = { isError: true, result: 'x', text: "The user doesn't want to proceed" }
+    reply.answer = { isError: true, result: 'x', text: "The user doesn't want to proceed" }
     await $.tool.call({ tool: 'Bash', command: 'ls' })
     expect((await told()).beat?.count).toBe(before)
 
@@ -192,7 +178,9 @@ describe('under load', () => {
     const ui = await $.ui.mount({ ...BESIDE, props: PROPS })
     await $.turn.start({ text: 'hi', turnId: 't' })
     const from = Date.now()
-    await Promise.all(Array.from({ length: 200 }, (_, i) => $.agent.spawn(spawn(String(i)))))
+    await Promise.all(Array.from({ length: 200 }, (_, i) =>
+        $.turn.start({ text: 'p', turnId: `r${i}`, agentId: `a${i}` }),
+      ))
     await Promise.all(
       Array.from({ length: 1500 }, (_, i) =>
         $.tool.call({
